@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SMARTMINE AI - Smart Coal Mine Compliance Monitoring & Safety System</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              200: '#bcccdc',
+              300: '#9fb3c8',
+              400: '#829ab1',
+              500: '#627d98',
+              600: '#486581',
+              700: '#334e68',
+              800: '#1e3a8a',
+              900: '#0b192c',
+              950: '#060f1e',
+            },
+            mine: {
+              safe: '#10b981',
+              warning: '#f59e0b',
+              high: '#f97316',
+              critical: '#ef4444',
+              accent: '#38bdf8'
+            }
+          },
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="h-full flex flex-col antialiased text-slate-800 bg-[#f4f7fb]">
+
+  <!-- TOP EMERGENCY BANNER (Hidden by default, shown on critical incidents) -->
+  <div id="critical-alert-banner" class="hidden bg-red-600 text-white px-4 py-2 text-sm font-semibold flex items-center justify-between shadow-md transition-all">
+    <div class="flex items-center space-x-3">
+      <span class="flex h-3 w-3 relative">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+      </span>
+      <span id="critical-banner-text">🚨 CRITICAL ALERT: Methane Gas Leak detected in Zone C (Extraction Face). Automated Ventilation Fans Activated!</span>
+    </div>
+    <div class="flex items-center space-x-2">
+      <button onclick="app.viewAlertDetails('CRIT-001')" class="bg-white text-red-700 px-3 py-1 rounded text-xs uppercase font-bold hover:bg-slate-100 transition">View Incident</button>
+      <button onclick="app.dismissCriticalBanner()" class="text-white hover:text-red-200 p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+  </div>
+
+  <!-- APP WRAPPER -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- ==========================================
+         SIDEBAR NAVIGATION
+         ========================================== -->
+    <aside class="w-64 bg-navy-950 text-slate-300 flex flex-col flex-shrink-0 border-r border-navy-800 select-none z-30 transition-all duration-300" id="sidebar">
+      
+      <!-- Brand & Mine Info -->
+      <div class="p-4 border-b border-navy-800/80 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
+            <i data-lucide="pickaxe" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="font-extrabold tracking-wider text-white text-base leading-tight flex items-center space-x-1">
+              <span>SMARTMINE</span>
+              <span class="text-cyan-400 text-xs px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-700">AI</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono tracking-tight">Colliery Sector 7</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Shift Badge -->
+      <div class="px-4 py-2.5 bg-navy-900/90 border-b border-navy-800/50 flex items-center justify-between text-xs">
+        <div class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-slate-300 font-medium" id="sidebar-shift-text">Shift A (Morning)</span>
+        </div>
+        <span class="text-[11px] font-mono text-cyan-300 bg-navy-800/80 px-2 py-0.5 rounded" id="sidebar-time">--:--:--</span>
+      </div>
+
+      <!-- Navigation Links (Scrollable) -->
+      <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5 text-sm font-medium">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1.5">Core Operations</div>
+        
+        <button onclick="app.switchView('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-white bg-blue-600 shadow-sm transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 text-cyan-300"></i>
+          <span>Dashboard</span>
+        </button>
+
+        <button onclick="app.switchView('live-monitoring')" id="nav-live-monitoring" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+          <span>Live Monitoring</span>
+          <span class="ml-auto w-2 h-2 rounded-full bg-emerald-400"></span>
+        </button>
+
+        <button onclick="app.switchView('camera-vision')" id="nav-camera-vision" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="camera" class="w-4 h-4 text-cyan-400"></i>
+          <span>Camera & AI Vision</span>
+          <span class="ml-auto text-[10px] font-mono bg-navy-800 px-1.5 py-0.5 rounded text-cyan-300">4 CAM</span>
+        </button>
+
+        <button onclick="app.switchView('digital-twin')" id="nav-digital-twin" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="map" class="w-4 h-4 text-indigo-400"></i>
+          <span>Mine Map / Digital Twin</span>
+        </button>
+
+        <button onclick="app.switchView('sensors')" id="nav-sensors" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="cpu" class="w-4 h-4 text-teal-400"></i>
+          <span>Sensors & Telemetry</span>
+        </button>
+
+        <button onclick="app.switchView('mine-zones')" id="nav-mine-zones" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i>
+          <span>Mine Zones</span>
+          <span id="badge-risk-zones" class="ml-auto text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.2 rounded">1 Risk</span>
+        </button>
+
+        <button onclick="app.switchView('employees')" id="nav-employees" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="users" class="w-4 h-4 text-blue-400"></i>
+          <span>Employees & PPE</span>
+        </button>
+
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 pt-3 pb-1.5">Compliance & Intelligence</div>
+
+        <button onclick="app.switchView('alerts')" id="nav-alerts" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="bell" class="w-4 h-4 text-red-400"></i>
+          <span>Alerts & Escalation</span>
+          <span id="badge-active-alerts" class="ml-auto text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.2 rounded">4 Active</span>
+        </button>
+
+        <button onclick="app.switchView('violations')" id="nav-violations" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400"></i>
+          <span>Violations Log</span>
+        </button>
+
+        <button onclick="app.switchView('evidence')" id="nav-evidence" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="folder-lock" class="w-4 h-4 text-violet-400"></i>
+          <span>Evidence Center</span>
+        </button>
+
+        <button onclick="app.switchView('historical')" id="nav-historical" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="line-chart" class="w-4 h-4 text-emerald-400"></i>
+          <span>Historical Analytics</span>
+        </button>
+
+        <button onclick="app.switchView('reports')" id="nav-reports" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="file-text" class="w-4 h-4 text-sky-400"></i>
+          <span>Automated Reports</span>
+        </button>
+
+        <button onclick="app.switchView('compliance')" id="nav-compliance" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="award" class="w-4 h-4 text-yellow-400"></i>
+          <span>Compliance Scoring</span>
+          <span class="ml-auto text-[11px] font-bold text-emerald-400" id="sidebar-compliance-score">87%</span>
+        </button>
+
+        <button onclick="app.switchView('ai-insights')" id="nav-ai-insights" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="brain-circuit" class="w-4 h-4 text-fuchsia-400"></i>
+          <span>AI Insights & Correlation</span>
+        </button>
+
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 pt-3 pb-1.5">System & Hardware</div>
+
+        <button onclick="app.switchView('hardware')" id="nav-hardware" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="server" class="w-4 h-4 text-cyan-300"></i>
+          <span>Hardware & Architecture</span>
+        </button>
+
+        <button onclick="app.switchView('settings')" id="nav-settings" class="nav-btn w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-800/60 transition">
+          <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+          <span>Settings & Config</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer / System Health Gauge -->
+      <div class="p-3.5 bg-navy-900 border-t border-navy-800">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-slate-400 font-medium">IoT Mesh Health</span>
+          <span class="font-mono text-emerald-400 font-bold" id="sidebar-health-pct">98.4%</span>
+        </div>
+        <div class="w-full bg-navy-950 rounded-full h-1.5 overflow-hidden">
+          <div id="sidebar-health-bar" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-1.5 rounded-full" style="width: 98.4%"></div>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+          <span class="flex items-center space-x-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>MQTT Broker: Connected</span>
+          </span>
+          <span class="font-mono text-[10px]">v2.4-prod</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==========================================
+         MAIN CONTENT AREA
+         ========================================== -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f4f7fb]">
+
+      <!-- TOP HEADER BAR -->
+      <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between flex-shrink-0 z-20 shadow-sm">
+        
+        <!-- Left: Mine Location & Live Ticker -->
+        <div class="flex items-center space-x-4">
+          <div>
+            <div class="flex items-center space-x-2">
+              <h1 class="text-lg font-extrabold text-navy-900 tracking-tight" id="header-page-title">Operational Command Center</h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200" id="header-status-pill">
+                <span class="live-dot mr-1.5 !bg-emerald-500"></span> AI MONITORING ACTIVE
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">Central Mine Control • Deep Shaft Sector 7 • Continuous Telemetry Stream</p>
+          </div>
+        </div>
+
+        <!-- Right: Actions & Tools -->
+        <div class="flex items-center space-x-3">
+
+          <!-- 1-Click Interactive Demo Simulator Button -->
+          <button onclick="app.toggleSimulatorModal()" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold text-xs shadow-md shadow-cyan-500/20 hover:from-cyan-500 hover:to-blue-500 transition transform hover:-translate-y-0.5">
+            <i data-lucide="zap" class="w-4 h-4 animate-bounce"></i>
+            <span>DEMO SIMULATOR</span>
+          </button>
+
+          <!-- Audio Alarm Sound Toggle -->
+          <button onclick="app.toggleAudioAlarm()" id="btn-audio-toggle" title="Toggle Alarm Sound" class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-navy-900 transition">
+            <i data-lucide="volume-2" class="w-4 h-4" id="icon-audio"></i>
+          </button>
+
+          <!-- Emergency Alert Button -->
+          <button onclick="app.openEmergencyModal()" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md shadow-red-600/30 transition transform hover:-translate-y-0.5">
+            <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+            <span>EMERGENCY ALERT</span>
+          </button>
+
+          <!-- Notification Drawer Trigger -->
+          <div class="relative">
+            <button onclick="app.toggleNotificationDrawer()" class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-navy-900 relative transition">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="header-notif-count" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">4</span>
+            </button>
+          </div>
+
+          <!-- Role-Based Switcher (RBAC) -->
+          <div class="flex items-center pl-3 border-l border-slate-200 space-x-2">
+            <div class="w-8 h-8 rounded-full bg-navy-800 text-white flex items-center justify-center text-xs font-bold font-mono">
+              <span id="user-avatar-initials">SM</span>
+            </div>
+            <div class="text-left">
+              <select id="role-switcher" onchange="app.handleRoleChange(this.value)" class="text-xs font-bold text-navy-900 bg-transparent border-none cursor-pointer focus:ring-0 p-0 pr-4">
+                <option value="Super Admin">Super Admin</option>
+                <option value="Mine Manager" selected>Mine Manager</option>
+                <option value="Safety Officer">Safety Officer</option>
+                <option value="Site Supervisor">Site Supervisor</option>
+                <option value="Operator">Operator</option>
+              </select>
+              <div class="text-[10px] text-slate-400 font-mono" id="user-role-badge">Level 4 Clearance</div>
+            </div>
+          </div>
+
+        </div>
+      </header>
+
+      <!-- ==========================================
+           VIEWS CONTAINER (16 INDIVIDUAL VIEWS)
+           ========================================== -->
+      <main class="flex-1 overflow-y-auto p-6 relative" id="main-view-container">
+
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+          
+          <!-- Top KPI Metrics Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
+            
+            <!-- Compliance Score Card -->
+            <div class="xl:col-span-2 bg-gradient-to-br from-navy-900 via-navy-800 to-blue-900 rounded-2xl p-4 text-white shadow-lg shadow-navy-950/10 relative overflow-hidden">
+              <div class="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-cyan-500/10 blur-xl pointer-events-none"></div>
+              <div class="flex items-center justify-between text-xs text-cyan-200 font-medium">
+                <span>COMPLIANCE SCORE</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">↑ 4.2% wk</span>
+              </div>
+              <div class="mt-2 flex items-baseline space-x-3">
+                <span class="text-4xl font-extrabold font-mono tracking-tight text-white" id="kpi-compliance-val">87%</span>
+                <span class="text-xs text-emerald-400 font-semibold flex items-center"><i data-lucide="trending-up" class="w-3.5 h-3.5 mr-1"></i> OPTIMAL</span>
+              </div>
+              <div class="mt-3 w-full bg-navy-950/60 rounded-full h-2 overflow-hidden">
+                <div id="kpi-compliance-bar" class="bg-gradient-to-r from-cyan-400 to-emerald-400 h-2 rounded-full transition-all duration-500" style="width: 87%"></div>
+              </div>
+            </div>
+
+            <!-- Active Alerts Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>ACTIVE ALERTS</span>
+                <span class="p-1.5 rounded-lg bg-red-50 text-red-600"><i data-lucide="bell-ring" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-red-600" id="kpi-active-alerts">04</span>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400 flex items-center">
+                <span class="w-2 h-2 rounded-full bg-red-500 mr-1.5"></span> 2 Unacknowledged
+              </div>
+            </div>
+
+            <!-- Critical Violations Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>CRITICAL VIOLATIONS</span>
+                <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="shield-alert" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-amber-600" id="kpi-critical-violations">02</span>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400 flex items-center">
+                <span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5"></span> Requires Signoff
+              </div>
+            </div>
+
+            <!-- Safe Zones Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>SAFE ZONES</span>
+                <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-emerald-600" id="kpi-safe-zones">08</span>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400">Total 11 Monitored</div>
+            </div>
+
+            <!-- Risk Zones Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>RISK ZONES</span>
+                <span class="p-1.5 rounded-lg bg-orange-50 text-orange-600"><i data-lucide="alert-octagon" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-orange-600" id="kpi-risk-zones">03</span>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400">Zone C & D Alerted</div>
+            </div>
+
+            <!-- Workers Present Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>WORKERS</span>
+                <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="users" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-navy-900" id="kpi-workers-present">124</span>
+              </div>
+              <div class="mt-1 text-[11px] text-emerald-600 font-medium">96.8% PPE Compliant</div>
+            </div>
+
+            <!-- Vehicles Detected Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow card-shadow-hover">
+              <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                <span>VEHICLES</span>
+                <span class="p-1.5 rounded-lg bg-slate-100 text-slate-700"><i data-lucide="truck" class="w-4 h-4"></i></span>
+              </div>
+              <div class="mt-2">
+                <span class="text-3xl font-extrabold font-mono text-navy-900" id="kpi-vehicles-detected">18</span>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400">Haulers & Loaders</div>
+            </div>
+
+          </div>
+
+          <!-- AI MULTI-SENSOR CORRELATION RISK BANNER -->
+          <div class="bg-gradient-to-r from-navy-900 via-blue-950 to-navy-900 rounded-2xl p-5 border border-blue-800/60 text-white shadow-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div class="flex items-start space-x-4">
+              <div class="p-3 rounded-xl bg-blue-500/20 text-cyan-300 border border-blue-400/30 flex-shrink-0">
+                <i data-lucide="brain-circuit" class="w-7 h-7"></i>
+              </div>
+              <div>
+                <div class="flex items-center space-x-2">
+                  <span class="text-xs font-bold tracking-wider uppercase text-cyan-400">AI Intelligence & Correlation Engine</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/30 text-cyan-200 border border-blue-400/20">Decision Support Model v4</span>
+                </div>
+                <h3 class="text-base font-bold text-white mt-1" id="ai-banner-title">Multi-Sensor Environmental Correlation: Normal Operational Baseline</h3>
+                <p class="text-xs text-slate-300 mt-0.5 leading-relaxed" id="ai-banner-desc">
+                  “Real-time cross-correlation of Methane (CH4 0.18%), Working Face Temperature (34.2°C), and Dust levels (45 µg/m³) indicates safe working atmospheric stability across all main extraction tunnels.”
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center space-x-3 flex-shrink-0 w-full lg:w-auto justify-end">
+              <div class="text-right">
+                <div class="text-[10px] uppercase text-slate-400 font-mono">Calculated AI Risk Index</div>
+                <div class="text-2xl font-extrabold font-mono text-emerald-400" id="ai-banner-risk-score">18 / 100</div>
+              </div>
+              <button onclick="app.switchView('ai-insights')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center space-x-1.5 shadow">
+                <span>View Correlation Matrix</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Section 2: Mine Overview & Real-Time Cameras -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left 7 Cols: Interactive Live Mine Status Grid -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 card-shadow flex flex-col">
+              <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900 flex items-center space-x-2">
+                    <i data-lucide="layout-grid" class="w-5 h-5 text-blue-600"></i>
+                    <span>LIVE MINE STATUS (SECTOR 7)</span>
+                  </h2>
+                  <p class="text-xs text-slate-500">Real-time status of 5 primary extraction and transit zones</p>
+                </div>
+                <button onclick="app.switchView('digital-twin')" class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center space-x-1">
+                  <span>Open 2D Digital Twin</span>
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <!-- Zone Status Cards Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 flex-1" id="dashboard-zones-grid">
+                <!-- Dynamically rendered by JS -->
+              </div>
+            </div>
+
+            <!-- Right 5 Cols: Live Camera Preview Feed -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 card-shadow flex flex-col">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900 flex items-center space-x-2">
+                    <i data-lucide="video" class="w-5 h-5 text-cyan-600"></i>
+                    <span>AI VISION FEED • CAM-02</span>
+                  </h2>
+                  <p class="text-xs text-slate-500">Zone C - Restricted Extraction Sector</p>
+                </div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-red-100 text-red-700">
+                  <span class="live-dot mr-1.5"></span> LIVE YOLOv8
+                </span>
+              </div>
+
+              <!-- Video / Canvas Feed Container -->
+              <div class="relative mt-3 rounded-xl overflow-hidden bg-navy-950 aspect-video flex items-center justify-center border border-navy-800 shadow-inner group">
+                <canvas id="dashboard-cam-canvas" width="640" height="360" class="w-full h-full object-cover"></canvas>
+                
+                <!-- HUD Overlays -->
+                <div class="camera-hud-corner hud-tl"></div>
+                <div class="camera-hud-corner hud-tr"></div>
+                <div class="camera-hud-corner hud-bl"></div>
+                <div class="camera-hud-corner hud-br"></div>
+
+                <div class="absolute top-2 left-3 text-[10px] font-mono text-cyan-300 bg-black/60 px-2 py-0.5 rounded backdrop-blur">
+                  FPS: 29.8 | RES: 1080p | MODEL: YOLOv8-MINE-PPE
+                </div>
+                <div class="absolute bottom-2 right-3 text-[10px] font-mono text-emerald-400 bg-black/60 px-2 py-0.5 rounded backdrop-blur">
+                  ZONE: C-RESTRICTED | AI CONF: 94.2%
+                </div>
+              </div>
+
+              <div class="mt-3 flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-3 text-slate-600 text-[11px]">
+                  <span><strong class="text-navy-900">Detected:</strong> 2 Workers, 1 Hauler</span>
+                  <span><strong class="text-navy-900">PPE:</strong> 100% Valid</span>
+                </div>
+                <button onclick="app.switchView('camera-vision')" class="text-xs font-bold text-cyan-600 hover:text-cyan-700">
+                  View All 4 Feeds →
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Section 3: Live Sensor Mini-Gauges & Recent Incidents Timeline -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left 8 Cols: Quick Sensor Telemetry Overview -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 card-shadow">
+              <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900 flex items-center space-x-2">
+                    <i data-lucide="gauge" class="w-5 h-5 text-teal-600"></i>
+                    <span>REAL-TIME TELEMETRY ARRAYS</span>
+                  </h2>
+                  <p class="text-xs text-slate-500">6 Core Industrial IoT Telemetry streams (ESP32 Mesh)</p>
+                </div>
+                <button onclick="app.switchView('live-monitoring')" class="text-xs font-bold text-teal-600 hover:text-teal-700">
+                  Full Monitor View →
+                </button>
+              </div>
+
+              <!-- 6 Mini Gauges -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5 mt-4" id="dashboard-mini-sensors">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+
+            <!-- Right 4 Cols: Live Incident & Escalation Feed -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slate-200 card-shadow flex flex-col">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h2 class="text-base font-bold text-navy-900 flex items-center space-x-2">
+                  <i data-lucide="history" class="w-5 h-5 text-indigo-600"></i>
+                  <span>INCIDENT TIMELINE</span>
+                </h2>
+                <span class="text-xs font-mono text-slate-400">Live Feed</span>
+              </div>
+
+              <!-- Scrollable Event List -->
+              <div class="mt-3 space-y-2.5 overflow-y-auto max-h-[320px] pr-1" id="dashboard-incident-list">
+                <!-- Dynamically generated events -->
+              </div>
+            </div>
+
+          </div>
+
+        </section>
+
+        <!-- VIEW 2: LIVE SENSOR MONITORING -->
+        <section id="view-live-monitoring" class="hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Live IoT Sensor Telemetry</h2>
+              <p class="text-xs text-slate-500">Continuous telemetry feed from ESP32 edge gateways & multi-sensor nodes</p>
+            </div>
+            <div class="flex items-center space-x-3">
+              <select id="sensor-zone-filter" onchange="app.filterSensorsByZone(this.value)" class="text-xs font-medium border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50 focus:ring-blue-500">
+                <option value="ALL">All Mine Zones (A - E)</option>
+                <option value="Zone A">Zone A - Mining Face</option>
+                <option value="Zone B">Zone B - Haul Road</option>
+                <option value="Zone C">Zone C - Restricted Extraction</option>
+                <option value="Zone D">Zone D - Equipment Area</option>
+                <option value="Zone E">Zone E - Worker Entry</option>
+              </select>
+              <button onclick="app.refreshSensors()" class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition" title="Manual Sync">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 6 Detailed Sensor Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="detailed-sensor-grid">
+            <!-- Dynamically populated -->
+          </div>
+
+          <!-- Real-Time Waveform Graph -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 card-shadow">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+              <div>
+                <h3 class="text-base font-bold text-navy-900">Multi-Channel Telemetry Oscillograph</h3>
+                <p class="text-xs text-slate-500">Live 60-second rolling telemetry window</p>
+              </div>
+              <div class="flex items-center space-x-2 text-xs">
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded-full bg-red-500"></span><span>Methane (%)</span></span>
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded-full bg-amber-500"></span><span>Dust (µg/m³)</span></span>
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded-full bg-blue-500"></span><span>Temp (°C)</span></span>
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded-full bg-teal-500"></span><span>Vibration (g)</span></span>
+              </div>
+            </div>
+            <div class="mt-4 h-72">
+              <canvas id="live-telemetry-chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: CAMERA & AI VISION -->
+        <section id="view-camera-vision" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Edge AI Computer Vision Hub</h2>
+              <p class="text-xs text-slate-500">Real-time YOLOv8 object detection, Worker PPE compliance, & Restricted Zone polygon monitoring</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 mr-1 text-blue-600"></i> INFERENCE: 32ms (Edge TensorRT)
+              </span>
+            </div>
+          </div>
+
+          <!-- 4 Live Camera Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5" id="camera-quad-grid">
+            <!-- Camera 01 -->
+            <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden flex flex-col">
+              <div class="p-3.5 bg-navy-900 text-white flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="live-dot"></span>
+                  <span class="font-bold">CAMERA 01: Main Haulage Road (Zone B)</span>
+                </div>
+                <span class="font-mono text-cyan-300 text-[11px]">AI: ACTIVE (VEHICLE TRACK)</span>
+              </div>
+              <div class="relative bg-navy-950 aspect-video">
+                <canvas id="cam-feed-1" width="640" height="360" class="w-full h-full object-cover"></canvas>
+                <div class="camera-hud-corner hud-tl"></div>
+                <div class="camera-hud-corner hud-tr"></div>
+                <div class="camera-hud-corner hud-bl"></div>
+                <div class="camera-hud-corner hud-br"></div>
+              </div>
+              <div class="p-3 bg-slate-50 text-xs flex items-center justify-between border-t border-slate-200">
+                <span class="text-slate-600">Speed Radar: <strong>24 km/h</strong> | Dust Plume: <strong>Normal</strong></span>
+                <button onclick="app.captureEvidenceSnapshot('cam-feed-1', 'CAM 01 - Main Road', 'Zone B')" class="px-2.5 py-1 rounded bg-navy-800 hover:bg-navy-700 text-white text-[11px] font-semibold flex items-center space-x-1">
+                  <i data-lucide="camera" class="w-3 h-3"></i><span>Snap Evidence</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Camera 02 -->
+            <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden flex flex-col">
+              <div class="p-3.5 bg-navy-900 text-white flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="live-dot"></span>
+                  <span class="font-bold">CAMERA 02: Restricted Zone C (Extraction Face)</span>
+                </div>
+                <span class="font-mono text-red-400 text-[11px]">RED POLYGON MONITOR</span>
+              </div>
+              <div class="relative bg-navy-950 aspect-video">
+                <canvas id="cam-feed-2" width="640" height="360" class="w-full h-full object-cover"></canvas>
+                <div class="camera-hud-corner hud-tl"></div>
+                <div class="camera-hud-corner hud-tr"></div>
+                <div class="camera-hud-corner hud-bl"></div>
+                <div class="camera-hud-corner hud-br"></div>
+              </div>
+              <div class="p-3 bg-slate-50 text-xs flex items-center justify-between border-t border-slate-200">
+                <span class="text-slate-600">Restricted Entry: <strong class="text-emerald-600">NO UNAUTHORIZED OBJECT</strong></span>
+                <button onclick="app.captureEvidenceSnapshot('cam-feed-2', 'CAM 02 - Restricted Zone', 'Zone C')" class="px-2.5 py-1 rounded bg-navy-800 hover:bg-navy-700 text-white text-[11px] font-semibold flex items-center space-x-1">
+                  <i data-lucide="camera" class="w-3 h-3"></i><span>Snap Evidence</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Camera 03 -->
+            <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden flex flex-col">
+              <div class="p-3.5 bg-navy-900 text-white flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="live-dot"></span>
+                  <span class="font-bold">CAMERA 03: Worker Entry & Shaft (Zone E)</span>
+                </div>
+                <span class="font-mono text-emerald-300 text-[11px]">PPE INSPECTION GATE</span>
+              </div>
+              <div class="relative bg-navy-950 aspect-video">
+                <canvas id="cam-feed-3" width="640" height="360" class="w-full h-full object-cover"></canvas>
+                <div class="camera-hud-corner hud-tl"></div>
+                <div class="camera-hud-corner hud-tr"></div>
+                <div class="camera-hud-corner hud-bl"></div>
+                <div class="camera-hud-corner hud-br"></div>
+              </div>
+              <div class="p-3 bg-slate-50 text-xs flex items-center justify-between border-t border-slate-200">
+                <span class="text-slate-600">Helmet Check: <strong class="text-emerald-600">100%</strong> | Vest Check: <strong class="text-emerald-600">100%</strong></span>
+                <button onclick="app.captureEvidenceSnapshot('cam-feed-3', 'CAM 03 - Entry Gate', 'Zone E')" class="px-2.5 py-1 rounded bg-navy-800 hover:bg-navy-700 text-white text-[11px] font-semibold flex items-center space-x-1">
+                  <i data-lucide="camera" class="w-3 h-3"></i><span>Snap Evidence</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Camera 04 -->
+            <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden flex flex-col">
+              <div class="p-3.5 bg-navy-900 text-white flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="live-dot"></span>
+                  <span class="font-bold">CAMERA 04: Heavy Equipment Yard (Zone D)</span>
+                </div>
+                <span class="font-mono text-cyan-300 text-[11px]">PROXIMITY RADAR</span>
+              </div>
+              <div class="relative bg-navy-950 aspect-video">
+                <canvas id="cam-feed-4" width="640" height="360" class="w-full h-full object-cover"></canvas>
+                <div class="camera-hud-corner hud-tl"></div>
+                <div class="camera-hud-corner hud-tr"></div>
+                <div class="camera-hud-corner hud-bl"></div>
+                <div class="camera-hud-corner hud-br"></div>
+              </div>
+              <div class="p-3 bg-slate-50 text-xs flex items-center justify-between border-t border-slate-200">
+                <span class="text-slate-600">Excavator #04: <strong>Active</strong> | Safe Radius: <strong>Maintained (8.5m)</strong></span>
+                <button onclick="app.captureEvidenceSnapshot('cam-feed-4', 'CAM 04 - Heavy Yard', 'Zone D')" class="px-2.5 py-1 rounded bg-navy-800 hover:bg-navy-700 text-white text-[11px] font-semibold flex items-center space-x-1">
+                  <i data-lucide="camera" class="w-3 h-3"></i><span>Snap Evidence</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: DIGITAL TWIN / MINE MAP -->
+        <section id="view-digital-twin" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Mine Digital Twin & 2D Spatial Layout</h2>
+              <p class="text-xs text-slate-500">Interactive live schematic showing IoT nodes, camera cones, vehicle tracks, and active risk perimeters</p>
+            </div>
+            <div class="flex items-center space-x-3 text-xs font-semibold">
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span><span>Safe Zone</span></span>
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded-full bg-amber-500"></span><span>Warning</span></span>
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded-full bg-red-500"></span><span>Critical</span></span>
+            </div>
+          </div>
+
+          <!-- Digital Twin Canvas Container -->
+          <div class="bg-navy-950 rounded-2xl p-4 border border-navy-800 card-shadow relative overflow-hidden">
+            <div class="digital-twin-grid rounded-xl p-4 relative min-h-[520px] flex items-center justify-center">
+              <canvas id="digital-twin-canvas" width="1000" height="520" class="w-full h-auto max-w-full rounded-lg cursor-crosshair"></canvas>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-300 pt-2 border-t border-navy-800">
+              <span>💡 Click on any zone circle or sensor pin on the map to inspect live metrics</span>
+              <span class="font-mono text-cyan-400">Sector Coordinates: LAT 23.7957° N | LON 86.4304° E (Jharia Coalfield)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: SENSORS & TELEMETRY INVENTORY -->
+        <section id="view-sensors" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Sensors Inventory & Health Telemetry</h2>
+              <p class="text-xs text-slate-500">Hardware health, battery levels, calibration logs, and heartbeat monitors</p>
+            </div>
+            <button onclick="app.runSensorDiagnostics()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center space-x-1.5">
+              <i data-lucide="stethoscope" class="w-4 h-4"></i>
+              <span>Run Diagnostic Pulse</span>
+            </button>
+          </div>
+
+          <!-- Sensor Health Stats -->
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 card-shadow">
+              <div class="text-xs text-slate-400 font-medium">TOTAL SENSOR NODES</div>
+              <div class="text-2xl font-extrabold font-mono text-navy-900 mt-1">24 Nodes</div>
+              <div class="text-[11px] text-emerald-600 mt-1 font-semibold">23 Online • 1 Degrading</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 card-shadow">
+              <div class="text-xs text-slate-400 font-medium">ESP32 GATEWAYS</div>
+              <div class="text-2xl font-extrabold font-mono text-blue-600 mt-1">6 Active</div>
+              <div class="text-[11px] text-slate-500 mt-1">Mesh Topology (802.11s)</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 card-shadow">
+              <div class="text-xs text-slate-400 font-medium">AVERAGE SAMPLING RATE</div>
+              <div class="text-2xl font-extrabold font-mono text-teal-600 mt-1">1.0 Hz</div>
+              <div class="text-[11px] text-slate-500 mt-1">1,440 readings / hr / node</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 card-shadow">
+              <div class="text-xs text-slate-400 font-medium">PACKET LOSS RATE</div>
+              <div class="text-2xl font-extrabold font-mono text-emerald-600 mt-1">0.04%</div>
+              <div class="text-[11px] text-slate-500 mt-1">MQTT QoS Level 1</div>
+            </div>
+          </div>
+
+          <!-- Sensor Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-sm text-navy-900">Hardware Nodes Registry</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left text-slate-600">
+                <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3">Sensor ID</th>
+                    <th class="p-3">Type</th>
+                    <th class="p-3">Hardware Model</th>
+                    <th class="p-3">Zone Location</th>
+                    <th class="p-3">Last Reading</th>
+                    <th class="p-3">Threshold Limit</th>
+                    <th class="p-3">Battery / Pwr</th>
+                    <th class="p-3">Health Status</th>
+                    <th class="p-3">Last Ping</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-mono" id="sensor-registry-table">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: MINE ZONES -->
+        <section id="view-mine-zones" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Mine Zone Safety & Compliance Matrix</h2>
+              <p class="text-xs text-slate-500">Real-time parameters, worker counts, and active hazards partitioned by operational sectors</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="mine-zones-full-grid">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- VIEW 7: EMPLOYEES & PPE COMPLIANCE -->
+        <section id="view-employees" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Worker Safety & PPE Compliance Registry</h2>
+              <p class="text-xs text-slate-500">Live roster, RFID/badge tracking, shift status, and AI visual PPE adherence logs</p>
+            </div>
+            <div class="flex items-center space-x-2 text-xs">
+              <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-lg font-bold">120 Helmets Verified</span>
+              <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-lg font-bold">118 Vests Verified</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+              <span class="font-bold text-sm text-navy-900">Active Shift Personnel (124 On-Site)</span>
+              <input type="text" placeholder="Search worker name or RFID..." class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 w-64 focus:ring-blue-500">
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left text-slate-600">
+                <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3">Worker ID</th>
+                    <th class="p-3">Name</th>
+                    <th class="p-3">Designation</th>
+                    <th class="p-3">Assigned Zone</th>
+                    <th class="p-3">Helmet (AI)</th>
+                    <th class="p-3">Safety Vest (AI)</th>
+                    <th class="p-3">Safety Compliance</th>
+                    <th class="p-3">Heart Rate (IoT Band)</th>
+                    <th class="p-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-mono" id="employees-table-body">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 8: ALERTS & ESCALATION -->
+        <section id="view-alerts" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Alert Center & SLA Escalation Manager</h2>
+              <p class="text-xs text-slate-500">Automatic multi-tier escalation (Supervisor → Safety Officer → Mine Manager)</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="app.acknowledgeAllAlerts()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-100 transition">
+                Acknowledge All Safe
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-4" id="alerts-full-list">
+            <!-- Dynamic alert cards -->
+          </div>
+        </section>
+
+        <!-- VIEW 9: VIOLATIONS LOG -->
+        <section id="view-violations" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Compliance Violations Management</h2>
+              <p class="text-xs text-slate-500">Audited incidents detected by AI Computer Vision, IoT thresholds, and restricted perimeter crossings</p>
+            </div>
+            <button onclick="app.exportViolationsCSV()" class="px-3.5 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold transition flex items-center space-x-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 card-shadow overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left text-slate-600">
+                <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3">Violation ID</th>
+                    <th class="p-3">Violation Type</th>
+                    <th class="p-3">Zone</th>
+                    <th class="p-3">Timestamp</th>
+                    <th class="p-3">Severity</th>
+                    <th class="p-3">Detected By</th>
+                    <th class="p-3">AI Confidence</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3">Evidence</th>
+                    <th class="p-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-mono" id="violations-table-body">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 10: EVIDENCE MANAGEMENT CENTER -->
+        <section id="view-evidence" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Evidence Vault & Visual Audit Records</h2>
+              <p class="text-xs text-slate-500">Tamper-evident camera screenshots, AI bounding-box frames, and synchronized sensor readings</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <select id="evidence-filter-type" onchange="app.filterEvidence(this.value)" class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50">
+                <option value="ALL">All Categories</option>
+                <option value="RESTRICTED_ZONE">Restricted Zone Entry</option>
+                <option value="PPE_VIOLATION">PPE Violations</option>
+                <option value="GAS_SPIKE">Gas Exceedances</option>
+                <option value="HAZARD">Hazard Warnings</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Evidence Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="evidence-grid">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- VIEW 11: HISTORICAL DATA & ANALYTICS -->
+        <section id="view-historical" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Historical Telemetry & Environmental Analytics</h2>
+              <p class="text-xs text-slate-500">Time-series trend analysis, shift comparison, and multi-parameter historical queries</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="app.exportHistoricalCSV()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-100 flex items-center space-x-1">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>Export Excel/CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Toolbar -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-500 font-medium mb-1">Select Parameter</label>
+              <select id="hist-param-select" onchange="app.renderHistoricalChart()" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-medium">
+                <option value="ch4">Methane Gas (CH4 %)</option>
+                <option value="dust">Coal Dust (PM2.5 / PM10 µg/m³)</option>
+                <option value="temp">Mine Temperature (°C)</option>
+                <option value="vibration">Seismic Vibration (g)</option>
+                <option value="tilt">Slope Incline (deg)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 font-medium mb-1">Time Granularity</label>
+              <select id="hist-timeframe" onchange="app.renderHistoricalChart()" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-medium">
+                <option value="hourly">Hourly (Last 24 Hours)</option>
+                <option value="daily" selected>Daily (Last 7 Days)</option>
+                <option value="weekly">Weekly (Last 30 Days)</option>
+                <option value="monthly">Monthly (Year-to-Date)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 font-medium mb-1">Mine Zone</label>
+              <select id="hist-zone" onchange="app.renderHistoricalChart()" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-medium">
+                <option value="all">All Zones Combined</option>
+                <option value="zone-a">Zone A - Mining Face</option>
+                <option value="zone-b">Zone B - Haul Road</option>
+                <option value="zone-c">Zone C - Restricted Extraction</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 font-medium mb-1">Shift Filter</label>
+              <select id="hist-shift" onchange="app.renderHistoricalChart()" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-medium">
+                <option value="all">All Shifts (Morning/Noon/Night)</option>
+                <option value="shift-a">Shift A (06:00 - 14:00)</option>
+                <option value="shift-b">Shift B (14:00 - 22:00)</option>
+                <option value="shift-c">Shift C (22:00 - 06:00)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Big Historical Chart -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 card-shadow">
+            <div class="h-80">
+              <canvas id="historical-analytics-chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 12: AUTOMATED REPORTS -->
+        <section id="view-reports" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Compliance & Regulatory Report Generator</h2>
+              <p class="text-xs text-slate-500">Official Directorate General of Mines Safety (DGMS) aligned compliance reporting</p>
+            </div>
+            <button onclick="app.generateNewReport()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center space-x-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Compile Safety Audit Report</span>
+            </button>
+          </div>
+
+          <!-- AI Report Executive Narrative Summary -->
+          <div class="bg-gradient-to-br from-slate-900 to-navy-900 text-white p-5 rounded-2xl border border-navy-800 card-shadow">
+            <div class="flex items-center space-x-2 text-cyan-400 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>MineAI Executive Safety Narrative (Today's Synthesis)</span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-slate-200" id="ai-report-summary-text">
+              “Today, 4 minor violations were logged across 124 active personnel. Zone C recorded an elevated risk due to a temporary haulage vehicle restricted-zone entry at 14:35. Environmental parameters remained strictly within statutory DGMS bounds with Methane averaging 0.18% (Permissible < 0.75%) and Ventilation velocity at 2.4 m/s. Zero lost-time incidents recorded.”
+            </p>
+            <div class="mt-3 pt-3 border-t border-navy-800 flex flex-wrap items-center justify-between text-xs text-slate-400">
+              <span>Auditor Signoff: <strong>Eng. R. Sharma (Safety Director)</strong></span>
+              <span>Generated: <span class="font-mono text-cyan-300" id="report-gen-time">Today, 20:30</span></span>
+            </div>
+          </div>
+
+          <!-- 8 Ready Reports Cards Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="reports-grid">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- VIEW 13: COMPLIANCE SCORING -->
+        <section id="view-compliance" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">Smart Compliance Scoring Framework</h2>
+              <p class="text-xs text-slate-500">Multi-pillar weighted scoring indexing environmental safety, PPE, equipment, and protocols</p>
+            </div>
+          </div>
+
+          <!-- Score Breakdowns -->
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow text-center">
+              <div class="text-xs text-slate-400 font-bold uppercase">Environmental</div>
+              <div class="text-3xl font-extrabold font-mono text-emerald-600 mt-2">91%</div>
+              <div class="text-[11px] text-slate-500 mt-1">Gas & Dust within limits</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-emerald-500 h-full rounded-full" style="width: 91%"></div>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow text-center">
+              <div class="text-xs text-slate-400 font-bold uppercase">Worker Safety</div>
+              <div class="text-3xl font-extrabold font-mono text-blue-600 mt-2">84%</div>
+              <div class="text-[11px] text-slate-500 mt-1">PPE & Zone Compliance</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-blue-500 h-full rounded-full" style="width: 84%"></div>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow text-center">
+              <div class="text-xs text-slate-400 font-bold uppercase">Restricted Zone</div>
+              <div class="text-3xl font-extrabold font-mono text-cyan-600 mt-2">88%</div>
+              <div class="text-[11px] text-slate-500 mt-1">1 unauthorized entry</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-cyan-500 h-full rounded-full" style="width: 88%"></div>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow text-center">
+              <div class="text-xs text-slate-400 font-bold uppercase">Equipment Safety</div>
+              <div class="text-3xl font-extrabold font-mono text-emerald-600 mt-2">90%</div>
+              <div class="text-[11px] text-slate-500 mt-1">Vibration nominal</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-emerald-500 h-full rounded-full" style="width: 90%"></div>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow text-center">
+              <div class="text-xs text-slate-400 font-bold uppercase">Operational Protocol</div>
+              <div class="text-3xl font-extrabold font-mono text-amber-600 mt-2">82%</div>
+              <div class="text-[11px] text-slate-500 mt-1">Shift signoffs pending</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="bg-amber-500 h-full rounded-full" style="width: 82%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compliance Trendline Chart -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 card-shadow">
+            <h3 class="text-base font-bold text-navy-900 mb-4">30-Day Historical Compliance Trend</h3>
+            <div class="h-64">
+              <canvas id="compliance-trend-chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 14: AI INSIGHTS & CORRELATION -->
+        <section id="view-ai-insights" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">AI Intelligence & Multi-Sensor Correlation Engine</h2>
+              <p class="text-xs text-slate-500">Advanced 10-module predictive analytics synthesizing sensor physics, computer vision, and safety heuristics</p>
+            </div>
+          </div>
+
+          <!-- Correlation Modules Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5" id="ai-insights-grid">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- VIEW 15: HARDWARE & ARCHITECTURE -->
+        <section id="view-hardware" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">System Hardware Architecture & Data Flow</h2>
+              <p class="text-xs text-slate-500">End-to-end integration topology: ESP32 IoT Node → MQTT/WS → AI Engine → Dashboard</p>
+            </div>
+          </div>
+
+          <!-- End-to-End Pipeline Visualization -->
+          <div class="bg-navy-950 text-white rounded-2xl p-6 border border-navy-800 card-shadow">
+            <h3 class="text-sm font-bold text-cyan-400 uppercase tracking-wider mb-6 flex items-center space-x-2">
+              <i data-lucide="workflow" class="w-4 h-4"></i>
+              <span>Complete System Data Pipeline: "Sense → Connect → Analyze → Detect → Alert → Respond → Record → Report"</span>
+            </h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs font-mono">
+              <div class="bg-navy-900 p-4 rounded-xl border border-navy-800">
+                <div class="text-cyan-400 font-bold mb-2">1. SENSE & ACQUIRE</div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">MQ-4 (CH4), MQ-7 (CO), PM2.5 (Dust), DHT22 (Temp/Hum), MPU6050 (Vib/Tilt), CCTV RTSP streams.</p>
+              </div>
+              <div class="bg-navy-900 p-4 rounded-xl border border-navy-800">
+                <div class="text-blue-400 font-bold mb-2">2. TRANSMIT & INGEST</div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">ESP32 2.4GHz Wi-Fi mesh, MQTT broker (QoS 1), JSON telemetry payload, WebSockets / REST API.</p>
+              </div>
+              <div class="bg-navy-900 p-4 rounded-xl border border-navy-800">
+                <div class="text-fuchsia-400 font-bold mb-2">3. ANALYZE & DETECT</div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">YOLOv8 PPE/Object detection, Polygon Ray-Casting, Threshold validation, Multi-Sensor Risk Correlation.</p>
+              </div>
+              <div class="bg-navy-900 p-4 rounded-xl border border-navy-800">
+                <div class="text-emerald-400 font-bold mb-2">4. ALERT & AUDIT</div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">Instant dashboard UI update, Web Audio alarm, Relay Fan/LED trigger, Evidence vault capture, DGMS reports.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hardware Component Layout Details -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
+                <i data-lucide="cpu" class="w-5 h-5"></i>
+              </div>
+              <h4 class="font-bold text-sm text-navy-900">ESP32 Node & Sensor Rig</h4>
+              <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                <li>• Microcontroller: ESP32-WROOM-32D</li>
+                <li>• Gas Sensor: MQ-4 (Methane/CNG) Pin GPIO 34</li>
+                <li>• Gas Sensor: MQ-7 (Carbon Monoxide) Pin GPIO 35</li>
+                <li>• Climate: DHT22 (Temp & Humidity) Pin GPIO 4</li>
+                <li>• Inclinometer: MPU6050 I2C (SDA 21, SCL 22)</li>
+                <li>• Particulate: PMS5003 Laser Dust Sensor UART</li>
+              </ul>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+              <div class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center mb-3">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+              </div>
+              <h4 class="font-bold text-sm text-navy-900">Vision & Edge AI Pipeline</h4>
+              <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                <li>• Cameras: IP67 Industrial RTSP CCTV</li>
+                <li>• Model: Ultralytics YOLOv8 Custom Fine-Tuned</li>
+                <li>• Classes: Worker, Helmet, HighVis Vest, Hauler, Drill</li>
+                <li>• Geo-fencing: Convex Polygon Intersection Matrix</li>
+                <li>• Frame Rate: 30 FPS with TensorRT acceleration</li>
+              </ul>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+              <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-3">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+              </div>
+              <h4 class="font-bold text-sm text-navy-900">Physical Actuators & Relays</h4>
+              <ul class="mt-2 space-y-1.5 text-xs text-slate-600">
+                <li>• Piezo Buzzer: 85dB Audio Warning (GPIO 18)</li>
+                <li>• Dual Status LEDs: Green/Red Indicator (GPIO 19/23)</li>
+                <li>• High-Power Relay: Exhaust Ventilation Fan (GPIO 5)</li>
+                <li>• Emergency Stop (E-Stop): Hardware Interrupter</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 16: SETTINGS & CONFIGURATION -->
+        <section id="view-settings" class="hidden space-y-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-navy-900">System Parameters & Threshold Configuration</h2>
+              <p class="text-xs text-slate-500">Configure safety trigger limits, AI confidence thresholds, and notification gateways</p>
+            </div>
+            <button onclick="app.saveSettings()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center space-x-1.5">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Save Configuration</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Sensor Thresholds -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow space-y-4 text-xs">
+              <h3 class="font-bold text-sm text-navy-900 border-b border-slate-100 pb-2">Environmental Threshold Settings</h3>
+              
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Methane (CH4) Critical Threshold (%)</label>
+                <input type="number" id="cfg-ch4-crit" value="0.75" step="0.05" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
+                <span class="text-[11px] text-slate-400">DGMS Standard: Max 0.75% in return airway</span>
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Coal Dust Critical Limit (µg/m³)</label>
+                <input type="number" id="cfg-dust-crit" value="150" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Working Temperature Critical Limit (°C)</label>
+                <input type="number" id="cfg-temp-crit" value="45.0" step="0.5" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Slope Vibration Limit (g)</label>
+                <input type="number" id="cfg-vib-crit" value="0.80" step="0.05" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
+              </div>
+            </div>
+
+            <!-- AI & Notification Settings -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow space-y-4 text-xs">
+              <h3 class="font-bold text-sm text-navy-900 border-b border-slate-100 pb-2">AI Confidence & Notification Gateways</h3>
+              
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">YOLO PPE Detection Confidence Minimum</label>
+                <div class="flex items-center space-x-3">
+                  <input type="range" id="cfg-ai-conf" min="50" max="99" value="85" oninput="document.getElementById('ai-conf-val').innerText = this.value + '%'" class="w-full">
+                  <span id="ai-conf-val" class="font-mono font-bold text-navy-900 text-sm">85%</span>
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Emergency SMS Webhook Gateway</label>
+                <input type="text" value="https://api.telecom-gateway.gov.in/v1/sms/emergency" class="w-full border border-slate-300 rounded-lg p-2 font-mono text-slate-500" disabled>
+                <span class="text-[11px] text-slate-400">Requires certified telecom provider credentials</span>
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Alert Auto-Escalation SLA (Minutes)</label>
+                <input type="number" value="5" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODALS & FLOATING DRAWERS
+       ========================================== -->
+
+  <!-- 1. INTERACTIVE DEMO SIMULATOR PANEL (MODAL/DRAWER) -->
+  <div id="simulator-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div class="p-5 bg-gradient-to-r from-navy-900 to-blue-900 text-white flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 rounded-xl bg-cyan-500/20 text-cyan-300">
+            <i data-lucide="zap" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base">HACKATHON DEMO INCIDENT SIMULATOR</h3>
+            <p class="text-xs text-slate-300">Trigger live incidents to demonstrate instant cross-system reaction</p>
+          </div>
+        </div>
+        <button onclick="app.toggleSimulatorModal()" class="text-slate-300 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-600">
+          Click any scenario below. The system will simulate IoT sensor changes, AI vision detections, audio sirens, compliance penalty updates, evidence snapshots, and report entries:
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          
+          <button onclick="app.triggerSimulation('GAS_LEAK')" class="p-3.5 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100 text-left transition flex items-start space-x-3 group">
+            <span class="p-2 rounded-lg bg-red-600 text-white text-xs group-hover:scale-110 transition"><i data-lucide="flame" class="w-4 h-4"></i></span>
+            <div>
+              <div class="font-bold text-xs text-red-900">Simulate Methane Gas Spike</div>
+              <div class="text-[11px] text-red-700">CH4 jumps to 2.85% in Zone C (Extraction)</div>
+            </div>
+          </button>
+
+          <button onclick="app.triggerSimulation('DUST_STORM')" class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100 text-left transition flex items-start space-x-3 group">
+            <span class="p-2 rounded-lg bg-amber-600 text-white text-xs group-hover:scale-110 transition"><i data-lucide="wind" class="w-4 h-4"></i></span>
+            <div>
+              <div class="font-bold text-xs text-amber-900">Simulate Coal Dust Spike</div>
+              <div class="text-[11px] text-amber-700">Dust jumps to 184 µg/m³ in Zone B (Road)</div>
+            </div>
+          </button>
+
+          <button onclick="app.triggerSimulation('PPE_VIOLATION')" class="p-3.5 rounded-xl border border-orange-200 bg-orange-50/60 hover:bg-orange-100 text-left transition flex items-start space-x-3 group">
+            <span class="p-2 rounded-lg bg-orange-600 text-white text-xs group-hover:scale-110 transition"><i data-lucide="hard-hat" class="w-4 h-4"></i></span>
+            <div>
+              <div class="font-bold text-xs text-orange-900">Simulate Worker No Helmet</div>
+              <div class="text-[11px] text-orange-700">AI Vision flags worker without PPE at Zone E</div>
+            </div>
+          </button>
+
+          <button onclick="app.triggerSimulation('RESTRICTED_BREACH')" class="p-3.5 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100 text-left transition flex items-start space-x-3 group">
+            <span class="p-2 rounded-lg bg-red-700 text-white text-xs group-hover:scale-110 transition"><i data-lucide="truck" class="w-4 h-4"></i></span>
+            <div>
+              <div class="font-bold text-xs text-red-900">Simulate Restricted Hauler Entry</div>
+              <div class="text-[11px] text-red-700">Dump truck enters Red Polygon Zone C</div>
+            </div>
+          </button>
+
+          <button onclick="app.triggerSimulation('COMPOUND_DISASTER')" class="sm:col-span-2 p-3.5 rounded-xl border-2 border-red-400 bg-gradient-to-r from-red-100 to-amber-100 hover:from-red-200 hover:to-amber-200 text-left transition flex items-start space-x-3 group">
+            <span class="p-2 rounded-lg bg-red-800 text-white text-xs group-hover:scale-110 transition"><i data-lucide="alert-octagon" class="w-5 h-5"></i></span>
+            <div>
+              <div class="font-bold text-xs text-red-950">Simulate Compound Critical Disaster (Multi-Sensor AI Risk)</div>
+              <div class="text-[11px] text-red-900">Gas ↑ + Temp ↑ + Vibration ↑ + Camera anomaly = 96/100 Disaster Score</div>
+            </div>
+          </button>
+
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <button onclick="app.resetSimulation()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center space-x-1.5">
+            <i data-lucide="check-check" class="w-4 h-4"></i>
+            <span>Reset Mine State to Nominal / Safe</span>
+          </button>
+          <span class="text-[11px] text-slate-400 font-mono">Live WebSocket Simulation Loop</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. EMERGENCY BROADCAST MODAL -->
+  <div id="emergency-modal" class="hidden fixed inset-0 z-50 bg-red-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full border-2 border-red-600 shadow-2xl overflow-hidden">
+      <div class="p-5 bg-red-600 text-white flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="alert-octagon" class="w-6 h-6 animate-pulse"></i>
+          <h3 class="font-extrabold text-base">AUTHORIZED EMERGENCY BROADCAST</h3>
+        </div>
+        <button onclick="app.closeEmergencyModal()" class="text-white hover:text-red-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4 text-xs">
+        <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 leading-relaxed">
+          <strong>Notice:</strong> Emergency dispatch sends automated multi-channel sirens, SMS broadcasts to DGMS and Mine Safety Officers, and activates high-velocity exhaust dampers.
+        </div>
+        
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Emergency Trigger Category</label>
+          <select id="emergency-category-select" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 font-medium">
+            <option value="ALL_EVACUATE">Zone C Immediate Evacuation (Methane Outburst)</option>
+            <option value="FIRE_ALERT">Mine Working Face Thermal Hazard</option>
+            <option value="SLOPE_COLLAPSE">Seismic / High Wall Slope Instability</option>
+          </select>
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <label class="flex items-center space-x-2 text-slate-700">
+            <input type="checkbox" checked class="rounded text-red-600">
+            <span>Dispatch SMS to 4 Registered Mine Safety Engineers</span>
+          </label>
+          <label class="flex items-center space-x-2 text-slate-700">
+            <input type="checkbox" checked class="rounded text-red-600">
+            <span>Activate Surface Optical Strobe & Siren Rig (ESP32 Relay)</span>
+          </label>
+          <label class="flex items-center space-x-2 text-slate-700">
+            <input type="checkbox" checked class="rounded text-red-600">
+            <span>Transmit Telemetry Snapshot to Central DGMS Portal</span>
+          </label>
+        </div>
+
+        <div class="pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
+          <button onclick="app.closeEmergencyModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100">Cancel</button>
+          <button onclick="app.executeEmergencyBroadcast()" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-lg shadow-red-600/30">TRIGGER BROADCAST</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. NOTIFICATION DRAWER -->
+  <div id="notification-drawer" class="hidden fixed top-16 right-6 w-96 max-w-[calc(100vw-3rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 overflow-hidden">
+    <div class="p-3.5 bg-navy-900 text-white flex items-center justify-between text-xs">
+      <div class="flex items-center space-x-2">
+        <i data-lucide="bell" class="w-4 h-4 text-cyan-400"></i>
+        <span class="font-bold">System Notification Center</span>
+      </div>
+      <button onclick="app.markAllNotificationsRead()" class="text-[11px] text-cyan-300 hover:underline">Mark all read</button>
+    </div>
+    <div class="p-3 max-h-96 overflow-y-auto space-y-2 text-xs divide-y divide-slate-100" id="notification-list-container">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- 4. EVIDENCE PREVIEW MODAL -->
+  <div id="evidence-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="p-4 bg-navy-900 text-white flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="file-check" class="w-5 h-5 text-cyan-400"></i>
+          <h3 class="font-bold text-sm" id="evidence-modal-title">EVIDENCE INSPECTOR</h3>
+        </div>
+        <button onclick="app.closeEvidenceModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4" id="evidence-modal-body">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. FLOATING MINEAI CHATBOT TRIGGER & DRAWER -->
+  <div class="fixed bottom-6 right-6 z-40">
+    <button onclick="app.toggleChatbot()" class="p-3.5 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-xl shadow-blue-500/30 hover:scale-105 transition flex items-center space-x-2 group">
+      <i data-lucide="bot" class="w-6 h-6"></i>
+      <span class="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 whitespace-nowrap text-xs font-bold pr-1">MineAI Assistant</span>
+    </button>
+  </div>
+
+  <div id="ai-chatbot-drawer" class="hidden fixed bottom-20 right-6 w-96 max-w-[calc(100vw-2rem)] h-[520px] bg-white rounded-3xl border border-slate-200 shadow-2xl z-40 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
+    <div class="p-4 bg-navy-900 text-white flex items-center justify-between">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center border border-cyan-400/30">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h4 class="font-bold text-xs leading-tight">MineAI Safety Assistant</h4>
+          <span class="text-[10px] text-emerald-400 font-mono flex items-center"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1"></span> Live Data Grounding</span>
+        </div>
+      </div>
+      <button onclick="app.toggleChatbot()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+
+    <!-- Quick Question Chips -->
+    <div class="p-2.5 bg-slate-50 border-b border-slate-100 flex items-center space-x-1.5 overflow-x-auto text-[11px] no-scrollbar">
+      <button onclick="app.askChatbotPrompt('What are today\'s major risks?')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition">
+        Major Risks?
+      </button>
+      <button onclick="app.askChatbotPrompt('Which zone is most dangerous?')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition">
+        Most Dangerous Zone?
+      </button>
+      <button onclick="app.askChatbotPrompt('Explain compliance score decrease')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition">
+        Compliance Drop?
+      </button>
+      <button onclick="app.askChatbotPrompt('Summarize today\'s safety report')" class="flex-shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition">
+        Safety Summary
+      </button>
+    </div>
+
+    <!-- Messages Window -->
+    <div class="flex-1 p-4 overflow-y-auto space-y-3 text-xs" id="chatbot-messages">
+      <div class="flex items-start space-x-2">
+        <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[10px] font-bold">AI</div>
+        <div class="bg-slate-100 rounded-2xl rounded-tl-none p-3 text-slate-800 leading-relaxed max-w-[85%]">
+          Hello! I am <strong>MineAI</strong>, your coal mine compliance & telemetry assistant. You can ask me about current gas levels, worker PPE compliance, zone risks, or incident summaries.
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Form -->
+    <form onsubmit="app.handleChatSubmit(event)" class="p-3 bg-white border-t border-slate-100 flex items-center space-x-2">
+      <input type="text" id="chatbot-input" placeholder="Ask MineAI about safety telemetry..." class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-blue-500">
+      <button type="submit" class="p-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition">
+        <i data-lucide="send" class="w-4 h-4"></i>
+      </button>
+    </form>
+  </div>
+
+  <!-- Main JavaScript Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
